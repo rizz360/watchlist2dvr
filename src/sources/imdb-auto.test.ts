@@ -26,4 +26,17 @@ describe("ImdbAutoSource", () => {
 
     expect(vi.mocked(axios.get).mock.calls.map((c) => c[0])).toEqual(["https://s3/RATINGS/new"])
   })
+
+  it("falls back to the newest older ratings export when the new one times out", async () => {
+    vi.mocked(axios.get).mockClear()
+    vi.mocked(axios.post)
+      .mockReset()
+      .mockResolvedValue(
+        exportsReply(node("2026-02-01T00:00:00Z", "READY", "newer"), node("2026-01-01T00:00:00Z", "READY", "oldest")),
+      )
+
+    await new ImdbAutoSource("ur1", "cookie", ["ratings"], 1, 20, 1).fetchWatchlist()
+
+    expect(vi.mocked(axios.get).mock.calls.map((c) => c[0])).toEqual(["https://s3/RATINGS/newer"])
+  })
 })

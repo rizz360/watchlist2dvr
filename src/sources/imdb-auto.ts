@@ -338,6 +338,7 @@ export class ImdbAutoSource implements WatchlistSource {
     const deadline = triggerTime + this.pollTimeoutMs
     let watchlistUrl: string | null = null
     let ratingsUrl: string | null = null
+    let olderRatings: ExportNode | undefined
 
     console.log(`  [imdb-auto] Polling for ready exports (up to ${this.pollTimeoutMs / 1000}s)...`)
 
@@ -345,7 +346,12 @@ export class ImdbAutoSource implements WatchlistSource {
       await new Promise((r) => setTimeout(r, this.pollIntervalMs))
 
       for (const exp of await getExports()) {
-        if (previous.has(exp.startedOn) || exp.status.id !== "READY" || !exp.resultUrl) continue
+        if (exp.status.id !== "READY" || !exp.resultUrl) continue
+        if (previous.has(exp.startedOn)) {
+          // Newest first, so the first one seen is the most recent
+          if (!olderRatings && exp.resultUrl.includes("/RATINGS/")) olderRatings = exp
+          continue
+        }
         const url = exp.resultUrl
         // Distinguish by S3 key path segment (/LIST/ vs /RATINGS/)
         if (!ratingsUrl && wantRatings && url.includes("/RATINGS/")) {
@@ -376,6 +382,14 @@ export class ImdbAutoSource implements WatchlistSource {
         `IMDb watchlist export timed out after ${this.pollTimeoutMs / 1000}s. ` +
           `This may happen if IMDb is slow — try again.`,
       )
+    }
+    // Ratings change slowly: an older export beats failing the whole fetch
+    if (wantRatings && !ratingsUrl && olderRatings) {
+      console.warn(
+        `  [imdb-auto] New ratings export not ready after ${this.pollTimeoutMs / 1000}s — ` +
+          `using the one from ${olderRatings.startedOn}.`,
+      )
+      ratingsUrl = olderRatings.resultUrl
     }
     if (wantRatings && !ratingsUrl) {
       throw new Error(
