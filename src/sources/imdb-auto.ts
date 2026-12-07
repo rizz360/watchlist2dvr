@@ -52,6 +52,7 @@ const GET_EXPORTS = `
     ) {
       edges {
         node {
+          startedOn
           status { id }
           resultUrl
         }
@@ -259,7 +260,11 @@ export class ImdbAutoSource implements WatchlistSource {
           "User-Agent":
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
           "Content-Type": "application/json",
-          Accept: "application/json",
+          Accept: "application/graphql+json, application/json",
+          // Sent by IMDb's own web client; without these the API may answer 403
+          "x-imdb-client-name": "imdb-web-next-localized",
+          "x-imdb-user-country": "US",
+          "x-imdb-user-language": "en-US",
           Origin: "https://www.imdb.com",
           Referer: "https://www.imdb.com/exports/",
         },
@@ -271,6 +276,13 @@ export class ImdbAutoSource implements WatchlistSource {
     const hint = ` If your IMDb session expired, paste a new one in the dashboard: Sources → Update IMDb session.`
     if (res.data.errors?.length) {
       throw new Error(`IMDb GraphQL: ${res.data.errors[0].message}.${hint}`)
+    }
+    if (res.status === 403 && !res.data.data) {
+      throw new Error(
+        `IMDb refused the API request (HTTP 403). This is likely bot protection rather than an expired session, ` +
+          `so pasting new cookies may not help. Until it works again, export your lists from IMDb as CSV ` +
+          `and use the imdb_csv source.`,
+      )
     }
     if (!res.data.data) {
       throw new Error(`IMDb GraphQL: empty response (HTTP ${res.status}).${hint}`)
@@ -293,6 +305,23 @@ export class ImdbAutoSource implements WatchlistSource {
       console.log(`  [imdb-auto] Watchlist list ID: ${watchlistListId}`)
     }
 
+    interface ExportNode {
+      startedOn: string
+      status: { id: string }
+      resultUrl: string | null
+    }
+    interface GetExportsResult {
+      getExports: { edges: Array<{ node: ExportNode }> }
+    }
+    const getExports = async (): Promise<ExportNode[]> => {
+      const data = await this.gql<GetExportsResult>(GET_EXPORTS, { first: 20 })
+      return data.getExports?.edges?.map((e) => e.node) ?? []
+    }
+
+    // Remember what already exists: older exports stay READY for weeks and
+    // must not be mistaken for the ones requested below.
+    const previous = new Set((await getExports()).map((e) => e.startedOn))
+
     // Trigger exports
     const triggerTime = Date.now()
 
@@ -306,14 +335,6 @@ export class ImdbAutoSource implements WatchlistSource {
     }
 
     // Poll for READY exports
-    interface ExportNode {
-      status: { id: string }
-      resultUrl: string | null
-    }
-    interface GetExportsResult {
-      getExports: { edges: Array<{ node: ExportNode }> }
-    }
-
     const deadline = triggerTime + this.pollTimeoutMs
     let watchlistUrl: string | null = null
     let ratingsUrl: string | null = null
@@ -323,11 +344,8 @@ export class ImdbAutoSource implements WatchlistSource {
     while (Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, this.pollIntervalMs))
 
-      const data = await this.gql<GetExportsResult>(GET_EXPORTS, { first: 20 })
-      const exports_ = data.getExports?.edges?.map((e) => e.node) ?? []
-
-      for (const exp of exports_) {
-        if (exp.status.id !== "READY" || !exp.resultUrl) continue
+      for (const exp of await getExports()) {
+        if (previous.has(exp.startedOn) || exp.status.id !== "READY" || !exp.resultUrl) continue
         const url = exp.resultUrl
         // Distinguish by S3 key path segment (/LIST/ vs /RATINGS/)
         if (!ratingsUrl && wantRatings && url.includes("/RATINGS/")) {

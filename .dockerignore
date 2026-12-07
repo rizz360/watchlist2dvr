@@ -4,3 +4,4 @@ dist
 *.md
 config.yaml
 data/
+temp/
