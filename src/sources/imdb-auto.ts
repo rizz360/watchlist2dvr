@@ -101,6 +101,11 @@ export class ImdbAutoSource implements WatchlistSource {
     return { ...this.status }
   }
 
+  /** Replace all cookies, discarding the configured ones and anything gathered during warm-up. */
+  setSession(cookies: Record<string, string>): void {
+    this.sessionCookies = new Map(Object.entries(cookies))
+  }
+
   async refresh(): Promise<void> {
     await this.fetchWatchlist()
   }
@@ -263,11 +268,12 @@ export class ImdbAutoSource implements WatchlistSource {
       },
     )
     this.collectSetCookies(res.headers as Record<string, string | string[]>)
+    const hint = ` If your IMDb session expired, paste a new one in the dashboard: Sources → Update IMDb session.`
     if (res.data.errors?.length) {
-      throw new Error(`IMDb GraphQL: ${res.data.errors[0].message}`)
+      throw new Error(`IMDb GraphQL: ${res.data.errors[0].message}.${hint}`)
     }
     if (!res.data.data) {
-      throw new Error(`IMDb GraphQL: empty response (HTTP ${res.status})`)
+      throw new Error(`IMDb GraphQL: empty response (HTTP ${res.status}).${hint}`)
     }
     return res.data.data
   }

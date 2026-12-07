@@ -4,6 +4,7 @@ import type { Redis } from "ioredis"
 import type { DvrAdapter } from "../dvr/index.js"
 import type { HistoryStore } from "../state/history.js"
 import type { ImdbAutoSource } from "../sources/imdb-auto.js"
+import { parseImdbCookies, saveImdbSession } from "../sources/imdb-session.js"
 import type { SourceConfig } from "../config.js"
 
 export interface WebDeps {
@@ -287,7 +288,37 @@ export function startWebServer(deps: WebDeps, port: number): void {
       )
   })
 
-  app.get("/{*splat}", (_req, res) => {
+  // Write-only: cookie values are never returned. Requiring a JSON body keeps
+  // other websites from submitting this cross-origin without a preflight.
+  app.post("/api/sources/imdb/:userId/session", express.json({ limit: "64kb" }), (req, res) => {
+    const { userId } = req.params
+    const source = (deps.imdbAutoSources ?? []).find((s) => s.getStatus().userId === userId)
+    const cfg = (deps.sourceConfigs ?? []).find((c) => c.type === "imdb_auto" && c.user_id === userId)
+    if (!source || cfg?.type !== "imdb_auto") {
+      res.status(404).json({ error: "No imdb_auto source configured for this user ID" })
+      return
+    }
+    const input = (req.body as { input?: unknown } | undefined)?.input
+    if (typeof input !== "string") {
+      res.status(400).json({ error: 'Expected a JSON body with an "input" string' })
+      return
+    }
+    let cookies: Record<string, string>
+    try {
+      cookies = parseImdbCookies(input)
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message })
+      return
+    }
+    saveImdbSession(deps.redis, userId, cfg.cookie, cookies)
+      .then(() => {
+        source.setSession(cookies)
+        res.json({ ok: true, cookies: Object.keys(cookies) })
+      })
+      .catch((err: Error) => res.status(500).json({ error: err.message }))
+  })
+
+  app.get("/{*splat}",(_req, res) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8")
     res.send(dashboardHtml())
   })
@@ -430,6 +461,23 @@ a:hover{text-decoration:underline}
   </div>
   <div id="tab-sources" class="tab">
     <div id="src-auto-status"><p class="empty">Loading&hellip;</p></div>
+    <div id="imdb-session" style="display:none">
+      <p class="sec" style="margin-top:2rem">Update IMDb session</p>
+      <div class="guide-box">
+        <ol>
+          <li><a href="https://www.imdb.com" target="_blank" rel="noopener">Open imdb.com</a> and sign in</li>
+          <li>Open DevTools (<code>F12</code> or <code>&#8984;+Option+I</code>) &rarr; <strong>Network</strong> tab, then reload the page</li>
+          <li>Right-click the first <code>www.imdb.com</code> request &rarr; <strong>Copy</strong> &rarr; <strong>Copy as cURL</strong></li>
+          <li>Paste it below</li>
+        </ol>
+        <select id="imdb-session-user" style="background:#0d0d1a;border:1px solid #2a2a4a;color:#e0e0f0;padding:.4rem;border-radius:6px;margin-top:.6rem"></select>
+        <textarea id="imdb-session-input" rows="5" spellcheck="false" autocomplete="off" placeholder="curl &#39;https://www.imdb.com/&#39; ..." style="width:100%;margin-top:.6rem;background:#0d0d1a;border:1px solid #2a2a4a;color:#e0e0f0;padding:.6rem;border-radius:6px;font-family:monospace;font-size:.78rem"></textarea>
+        <div style="display:flex;align-items:center;gap:.9rem;margin-top:.6rem">
+          <button class="refresh-btn" id="imdb-session-save" onclick="saveImdbSession()">Save and test</button>
+          <span id="imdb-session-result" style="font-size:.82rem"></span>
+        </div>
+      </div>
+    </div>
     <p class="sec" style="margin-top:2rem">How to set up IMDb auto-download</p>
     <div class="guide-box">
       <ol>
@@ -447,7 +495,7 @@ a:hover{text-decoration:underline}
     - watchlist              # movies you&apos;ve marked &ldquo;Want to See&rdquo;
     - ratings                # movies you&apos;ve rated
   min_rating: 1             # skip rated movies below this score (1&ndash;10)</div>
-      <p style="margin-top:.9rem;font-size:.79rem;color:#6b6b8a">The cookie expires when you log out of IMDb. If fetching stops working, re-copy the <code>at-main</code> value from DevTools, update <code>config.yaml</code>, and restart.</p>
+      <p style="margin-top:.9rem;font-size:.79rem;color:#6b6b8a">The cookie expires when you log out of IMDb. If fetching stops working, use <strong>Update IMDb session</strong> above &mdash; no restart needed.</p>
     </div>
   </div>
 </main>
@@ -778,6 +826,13 @@ function loadSources() {
   fetch('/api/sources').then(function(r){return r.json()}).then(function(data) {
     var sources = data.sources || [];
     var el = document.getElementById('src-auto-status');
+    var userIds = sources.filter(function(s){ return s.type === 'imdb_auto'; }).map(function(s){ return s.userId; });
+    var select = document.getElementById('imdb-session-user');
+    var selected = select.value;
+    select.innerHTML = userIds.map(function(id){ return '<option>'+esc(id)+'</option>'; }).join('');
+    if (userIds.indexOf(selected) >= 0) select.value = selected;
+    select.style.display = userIds.length > 1 ? '' : 'none';
+    document.getElementById('imdb-session').style.display = userIds.length ? '' : 'none';
     if (!sources.length) {
       el.innerHTML = '<p class="sec">Sources</p><p style="color:#6b6b8a;font-size:.85rem;padding:.4rem 0">No sources configured.</p>';
       return;
@@ -841,6 +896,30 @@ function refreshImdbSource(userId) {
       if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; }
       alert('Refresh failed: ' + String(e));
     });
+}
+
+function saveImdbSession() {
+  var userId = document.getElementById('imdb-session-user').value;
+  var input = document.getElementById('imdb-session-input');
+  var btn = document.getElementById('imdb-session-save');
+  var out = document.getElementById('imdb-session-result');
+  function show(cls, text) { out.className = cls; out.textContent = text; }
+  function post(path, body) {
+    return fetch('/api/sources/imdb/' + encodeURIComponent(userId) + path, {method:'POST', headers:{'Content-Type':'application/json'}, body:body})
+      .then(function(r){return r.json();})
+      .then(function(d){ if (d.error) throw new Error(d.error); return d; });
+  }
+  btn.disabled = true;
+  show('src-never', 'Saving…');
+  post('/session', JSON.stringify({input: input.value}))
+    .then(function(){
+      input.value = '';
+      show('src-never', 'Saved. Testing against IMDb, this can take a couple of minutes…');
+      return post('/refresh');
+    })
+    .then(function(d){ show('src-ok', 'Working: ' + d.status.lastFetchCount + ' items fetched.'); })
+    .catch(function(e){ show('src-err', e.message); })
+    .then(function(){ btn.disabled = false; loadSources(); });
 }
 
 function refreshAll() {

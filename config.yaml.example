@@ -38,9 +38,10 @@ sources:
   # Your user ID is the "urXXXXXXX" part of your IMDb profile URL:
   #   https://www.imdb.com/user/ur12345678/
   #
-  # The cookie expires when you log out. If fetching breaks, re-copy it
-  # from DevTools and restart the service. The Sources tab in the web UI
-  # shows the last fetch status and lets you trigger a manual refresh.
+  # The cookie expires when you log out. If fetching breaks, open the Sources
+  # tab in the web UI → "Update IMDb session" and paste a "Copy as cURL" of any
+  # imdb.com request. No restart needed; the pasted session is kept in Redis
+  # and used until you change `cookie` here.
   #
   # - type: imdb_auto
   #   user_id: "ur12345678"

@@ -34,7 +34,7 @@ Items are keyed by a single string ID that is either an IMDb ID (`tt1234567`) or
 
 ### Redis key families
 
-`tmdb:id:*`, `tmdb:titles:*`, `tmdb:rating:*` (7-day cache), `plex:library:all:v2` / `jellyfin:library:all:v2` (6-hour blobs), `state:scheduled:*` (30-day idempotency TTL — clearing these causes rescheduling), `watchlist-cache:*` (source fallback), `history:runs` (list, capped at 50), `lock:scheduler:run`.
+`tmdb:id:*`, `tmdb:titles:*`, `tmdb:rating:*` (7-day cache), `plex:library:all:v2` / `jellyfin:library:all:v2` (6-hour blobs), `state:scheduled:*` (30-day idempotency TTL — clearing these causes rescheduling), `watchlist-cache:*` (source fallback), `history:runs` (list, capped at 50), `lock:scheduler:run`, `imdb:session:*` (cookies pasted into the dashboard; override config.yaml until its `cookie` changes).
 
 ### Commit messages drive releases
 
