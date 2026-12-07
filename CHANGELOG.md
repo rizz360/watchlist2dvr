@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.7.2](https://github.com/rizz360/watchlist2dvr/compare/v0.7.1...v0.7.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** patch vulnerable dependencies and move to zod 4 ([653ae19](https://github.com/rizz360/watchlist2dvr/commit/653ae19d8e518ac8cab13f7625d5e34d09c79976))
+* **deps:** patch vulnerable dependencies and move to zod 4 ([d906a83](https://github.com/rizz360/watchlist2dvr/commit/d906a83c930eecf20f087c0b4728a560daf7f8d5))
+* **imdb:** fall back to the last ratings export on timeout ([3d28584](https://github.com/rizz360/watchlist2dvr/commit/3d28584b3cbfe78b95dab05e13b75fe88a5037dd))
+* **imdb:** fall back to the last ratings export on timeout ([eea8d5c](https://github.com/rizz360/watchlist2dvr/commit/eea8d5cfdf4807f21557bcde3f58d82592da2c00))
+
 ## [0.7.1](https://github.com/rizz360/watchlist2dvr/compare/v0.7.0...v0.7.1) (2026-12-07)
 
 
