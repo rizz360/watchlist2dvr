@@ -1,5 +1,5 @@
-import Fuse from "fuse.js"
 import { normalize, extractYear, stripYearSuffix } from "./normalizer.js"
+import { isFranchiseSuffix, similarity, sameNumbering } from "./similarity.js"
 import type { WatchlistItem } from "../sources/index.js"
 import type { EpgEvent } from "../epg/index.js"
 
@@ -104,13 +104,12 @@ export class MatchingEngine {
 
       // Tier 2: suffix match — EPG title may prefix franchise/series name, e.g.
       //   "James Bond 007 - Man lebt nur zweimal"  →  target: "man lebt nur zweimal"
-      // We accept a match when the normalized target is a word-boundary-aligned
-      // suffix of the normalized EPG title (preceded by a space or is the full title).
+      // The prefix must be set off by a separator, so "Stage Mother" is not "Mother".
       if (normalizedTarget.length >= 4) {
         const suffixHits = normalizedEvents.filter(
           (e) =>
             e.normalizedTitle !== normalizedTarget &&
-            (e.normalizedTitle.endsWith(" " + normalizedTarget)),
+            isFranchiseSuffix(stripYearSuffix(e.event.title), normalizedTarget),
         )
         if (suffixHits.length > 0) {
           const yearFiltered = this.filterByYear(item.year, suffixHits)
@@ -175,25 +174,25 @@ export class MatchingEngine {
       item.originalTitle,
     ].filter(Boolean) as string[]
 
-    const fuse = new Fuse(normalizedEvents, {
-      keys: ["normalizedTitle"],
-      threshold: 1 - this.config.fuzzyThreshold,
-      includeScore: true,
-    })
-
     for (const title of titles) {
-      const results = fuse.search(normalize(title))
-      if (results.length > 0 && results[0].item) {
-        const best = results[0]
-        const yearFiltered = this.filterByYear(item.year, [best.item])
-        if (yearFiltered.length > 0) {
-          return {
-            item,
-            event: best.item.event,
-            matchedTitle: title,
-            matchedLanguage: "fuzzy",
-            confidence: "fuzzy",
-          }
+      const target = normalize(title)
+      const scored = normalizedEvents
+        .filter((e) => sameNumbering(target, e.normalizedTitle))
+        .map((e) => ({ ...e, score: similarity(target, e.normalizedTitle) }))
+        .filter((e) => e.score >= this.config.fuzzyThreshold)
+
+      const yearFiltered = this.filterByYear(item.year, scored)
+      if (yearFiltered.length > 0) {
+        // Most similar title wins; the earliest airing breaks ties
+        const best = scored
+          .filter((e) => yearFiltered.includes(e))
+          .sort((a, b) => b.score - a.score || a.event.startTime.getTime() - b.event.startTime.getTime())[0]
+        return {
+          item,
+          event: best.event,
+          matchedTitle: title,
+          matchedLanguage: "fuzzy",
+          confidence: "fuzzy",
         }
       }
     }

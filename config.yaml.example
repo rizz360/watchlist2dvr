@@ -126,6 +126,8 @@ matching:
   strict_year_match: false
   year_tolerance: 1
   fuzzy_enabled: false
+  # Whole-title similarity required for a fuzzy match (1.0 = identical).
+  # Sequel numbers must always agree.
   fuzzy_threshold: 0.85
 
 dvr:

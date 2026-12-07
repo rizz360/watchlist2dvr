@@ -126,4 +126,34 @@ describe("MatchingEngine", () => {
     expect(matches[0].event.eventId).toBe("e-earliest")
     expect(ambiguous).toHaveLength(0)
   })
+
+  it.each([
+    ["Michael", "Michael Mittermeier live! Flashback - Die Rückkehr der Zukunft"],
+    ["Homefront", "The Marine 3: Homefront (2013)"],
+    ["Rocky", "The Rocky Horror Picture Show"],
+    ["Mother", "Stage Mother"],
+    ["Fast & Furious 6", "Fast & Furious 7"],
+    ["Rocky II", "Rocky III"],
+  ])("does not match %s to %s", (wanted, aired) => {
+    const fuzzy = new MatchingEngine({ ...cfg, fuzzyEnabled: true })
+    const item = makeItem({ originalTitle: wanted, localizedTitles: {}, year: 2013 })
+    const { matches } = fuzzy.match([item], [makeEvent({ title: aired, description: undefined })])
+    expect(matches).toHaveLength(0)
+  })
+
+  it.each([
+    "James Bond 007 - Man lebt nur zweimal",
+    "James Bond 007: Man lebt nur zweimal (1967)",
+  ])("matches a franchise-prefixed title: %s", (aired) => {
+    const item = makeItem({ originalTitle: "Man lebt nur zweimal", localizedTitles: {}, year: 1967 })
+    const { matches } = engine.match([item], [makeEvent({ title: aired, description: undefined })])
+    expect(matches[0]?.confidence).toBe("suffix")
+  })
+
+  it("fuzzy matches a small spelling difference", () => {
+    const fuzzy = new MatchingEngine({ ...cfg, fuzzyEnabled: true })
+    const item = makeItem({ originalTitle: "Ghostbusters", localizedTitles: {}, year: 1984 })
+    const events = [makeEvent({ title: "Ghost Busters", description: "(1984)" })]
+    expect(fuzzy.match([item], events).matches[0]?.confidence).toBe("fuzzy")
+  })
 })

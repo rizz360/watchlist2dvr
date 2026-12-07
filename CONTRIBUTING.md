@@ -13,7 +13,8 @@ src/
 ├── resolvers/        # TMDB localization resolver (Redis-cached)
 ├── matching/
 │   ├── normalizer.ts # Deterministic title normalization pipeline
-│   └── engine.ts     # Matching logic + fuzzy fallback
+│   ├── engine.ts     # Matching logic + fuzzy fallback
+│   └── similarity.ts # Franchise-prefix and fuzzy title comparison
 ├── epg/              # EpgProvider interface + TVHeadend, Plex, Jellyfin adapters
 ├── dvr/              # DvrAdapter interface + TVHeadend, Plex, Jellyfin adapters
 ├── notifications/    # Notifier interface + ntfy adapter
