@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.0](https://github.com/rizz360/watchlist2dvr/compare/v0.6.1...v0.7.0) (2026-12-07)
+
+
+### Features
+
+* **imdb:** refresh the IMDb session from the dashboard ([c0167d9](https://github.com/rizz360/watchlist2dvr/commit/c0167d9737669e226b86734f67f328b01acb0eaf))
+* **imdb:** refresh the IMDb session from the dashboard ([1ad1ad5](https://github.com/rizz360/watchlist2dvr/commit/1ad1ad5e42ca4abc4b12d722cb0f7011c52c4b78))
+
 ## [0.6.1](https://github.com/rizz360/watchlist2dvr/compare/v0.6.0...v0.6.1) (2026-09-16)
 
 
