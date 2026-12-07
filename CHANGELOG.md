@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/rizz360/watchlist2dvr/compare/v0.7.0...v0.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* **imdb:** get past API 403 and stop using stale exports ([5bcc5f7](https://github.com/rizz360/watchlist2dvr/commit/5bcc5f7685204a4a6c60d26d4c661783136c67d9))
+* **imdb:** get past API 403 and stop using stale exports ([dcf21ac](https://github.com/rizz360/watchlist2dvr/commit/dcf21acfbc47e9ac305e918c517c729478beab41))
+
 ## [0.7.0](https://github.com/rizz360/watchlist2dvr/compare/v0.6.1...v0.7.0) (2026-12-07)
 
 
