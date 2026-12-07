@@ -40,7 +40,7 @@ const ImdbPublicListsSourceSchema = z.object({
    * Additional cookies to send with every request, e.g. aws-waf-token, session-id.
    * Copy values from DevTools: Application → Cookies → https://www.imdb.com
    */
-  extra_cookies: z.record(z.string()).optional().default({}),
+  extra_cookies: z.record(z.string(), z.string()).optional().default({}),
 })
 
 const ImdbAutoSourceSchema = z.object({
@@ -73,7 +73,7 @@ const ImdbAutoSourceSchema = z.object({
    * Copy values from DevTools: Application → Cookies → https://www.imdb.com
    * These are merged with the at-main cookie and any session cookies gathered during warm-up.
    */
-  extra_cookies: z.record(z.string()).optional().default({}),
+  extra_cookies: z.record(z.string(), z.string()).optional().default({}),
 })
 
 const SourceSchema = z.discriminatedUnion("type", [
@@ -168,7 +168,7 @@ const ConfigSchema = z.object({
       fuzzy_enabled: z.boolean().default(false),
       fuzzy_threshold: z.number().min(0).max(1).default(0.85),
     })
-    .default({}),
+    .prefault({}),
 
   dvr: DvrSchema,
 
@@ -176,7 +176,7 @@ const ConfigSchema = z.object({
     .object({
       redis_url: z.string().default("redis://localhost:6379"),
     })
-    .default({}),
+    .prefault({}),
 
   scheduler: z
     .object({
@@ -184,14 +184,14 @@ const ConfigSchema = z.object({
       interval_minutes: z.number().int().min(1).default(60),
       dry_run: z.boolean().default(false),
     })
-    .default({}),
+    .prefault({}),
 
   web: z
     .object({
       enabled: z.boolean().default(true),
       port: z.number().int().default(3000),
     })
-    .default({}),
+    .prefault({}),
 
   notifications: z.array(NotificationSchema).optional().default([]),
 })
