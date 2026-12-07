@@ -6,7 +6,8 @@ import { loadConfig, type Config, type SourceConfig } from "./config.js"
 import { TraktSource } from "./sources/trakt.js"
 import { ImdbCsvSource } from "./sources/imdb-csv.js"
 import { ImdbAutoSource } from "./sources/imdb-auto.js"
-import { ImdbPublicListsSource } from "./sources/imdb-public-lists.js"
+import { loadImdbSession } from "./sources/imdb-session.js"
+import { ImdbPublicListsSource }from "./sources/imdb-public-lists.js"
 import { TmdbListsSource } from "./sources/tmdb-lists.js"
 import type { WatchlistSource, WatchlistItem } from "./sources/index.js"
 import { JellyfinLibraryChecker } from "./library/jellyfin.js"
@@ -581,6 +582,17 @@ async function main(): Promise<void> {
   await checkConnectivity(config)
 
   const deps = buildDeps(config, redis)
+
+  // Apply IMDb sessions previously pasted into the dashboard
+  for (const s of config.sources) {
+    if (s.type !== "imdb_auto") continue
+    try {
+      const saved = await loadImdbSession(redis, s.user_id, s.cookie)
+      if (saved) deps.imdbAutoSources.find((i) => i.getStatus().userId === s.user_id)?.setSession(saved)
+    } catch (err) {
+      console.warn(`[watchlist2dvr] Could not load saved IMDb session: ${(err as Error).message}`)
+    }
+  }
 
   if (config.web.enabled) {
     startWebServer(
