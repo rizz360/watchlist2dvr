@@ -4,3 +4,7 @@ dist/
 .env
 config.yaml
 data/
+
+# Local debugging captures (HAR files contain login cookies)
+temp/
+*.har
