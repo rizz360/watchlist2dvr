@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.3](https://github.com/rizz360/watchlist2dvr/compare/v0.7.2...v0.7.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **matching:** stop unrelated titles matching by substring or suffix ([c3d3a40](https://github.com/rizz360/watchlist2dvr/commit/c3d3a4096036c2a1df16c49d3b00097781f4e4b1))
+* **matching:** stop unrelated titles matching by substring or suffix ([11d47e9](https://github.com/rizz360/watchlist2dvr/commit/11d47e9e3a24f073dab0b6bdf9da094b04c29cc3))
+
 ## [0.7.2](https://github.com/rizz360/watchlist2dvr/compare/v0.7.1...v0.7.2) (2026-12-07)
 
 
